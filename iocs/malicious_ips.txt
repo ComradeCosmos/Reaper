@@ -1,0 +1,16 @@
+# Reaper - Sample Malicious IP IOC List
+# Format: One IP address per line
+# Lines starting with # are comments
+#
+# Add known C2, scanner, or malicious IP addresses here.
+# Source from:
+#   - Shodan/Censys threat intelligence
+#   - AbuseIPDB
+#   - Emerging Threats (rules.emergingthreats.net)
+#   - CISA advisories
+#   - Your SOC/SIEM platform
+#
+# Example:
+# 185.220.101.45   # Tor exit node / known scanner
+# 194.165.16.100   # Known C2 infrastructure
+#

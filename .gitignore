@@ -1,0 +1,11 @@
+reports/
+logs/
+baseline/
+*.log
+*.txt.bak
+.DS_Store
+*.swp
+*.swo
+*~
+iocs/malicious_hashes.txt
+!iocs/.gitkeep
