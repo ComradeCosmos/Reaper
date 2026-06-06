@@ -1,4 +1,4 @@
-# Reaper 🛡️
+# Reaper
 
 > **Advanced Linux Threat Hunting & Incident Response Framework**
 
@@ -7,17 +7,18 @@
 [![Platform: Linux](https://img.shields.io/badge/Platform-Linux-blue.svg)](https://kernel.org)
 [![Category: Blue Team](https://img.shields.io/badge/Category-Blue%20Team%20%7C%20DFIR-red.svg)](#)
 
-Reaper is a **SOC-grade** Linux threat hunting and incident response framework built entirely in Bash. It gives security analysts a modular, menu-driven toolkit to rapidly detect threats, investigate anomalies, and generate structured reports — all without installing heavyweight agents.
+Reaper is an enterprise-grade Linux threat hunting and incident response framework built entirely in Bash. It provides security analysts with a modular, menu-driven toolkit to rapidly detect threats, investigate anomalies, and generate structured reports — all without installing heavyweight agents or external daemon dependencies.
 
-Designed to be:
-- **Portable** — pure Bash, no heavy python or external daemon dependencies.
-- **Modular** — run individual checks or a full system scan sweep.
-- **Report-ready** — generates timestamped text and structured `.json` reports.
-- **SIEM-friendly** — the quick triage tool produces grepable timestamped log output.
+## Key Design Principles
+
+* **Portability** — Written in pure Bash with minimal external dependencies.
+* **Modularity** — Run individual telemetry sweeps or a full system scan.
+* **Structured Output** — Generates timestamped plain-text and structured JSON reports.
+* **SIEM Integration** — Included quick triage tool produces grepable timestamped log output.
 
 ---
 
-## 🎯 Features & Detection Capabilities
+## Features & Detection Capabilities
 
 | Module | Hunt Area & Details |
 |--------|----------------------|
@@ -35,7 +36,7 @@ Designed to be:
 
 ---
 
-## 📁 Repository Directory Structure
+## Repository Directory Structure
 
 ```
 Reaper/
@@ -69,7 +70,7 @@ Reaper/
 
 ---
 
-## 🚀 Installation & Verification
+## Installation & Verification
 
 Audit system dependencies and set up paths:
 ```bash
@@ -78,7 +79,7 @@ sudo ./install.sh
 
 ---
 
-## 🛠️ Usage Guide
+## Usage Guide
 
 ### Interactive Console Mode
 Start the interactive dashboard menu framework:
