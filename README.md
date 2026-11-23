@@ -6,8 +6,38 @@
 [![Shell: Bash](https://img.shields.io/badge/Shell-Bash%204%2B-green.svg)](https://www.gnu.org/software/bash/)
 [![Platform: Linux](https://img.shields.io/badge/Platform-Linux-blue.svg)](https://kernel.org)
 [![Category: Blue Team](https://img.shields.io/badge/Category-Blue%20Team%20%7C%20DFIR-red.svg)](#)
+[![Homelab Integration](https://img.shields.io/badge/Integrated-Security%20Operations%20Homelab-blueviolet.svg)](https://github.com/ComradeCosmos/security-operations-homelab)
 
 Reaper is an enterprise-grade Linux threat hunting and incident response framework built entirely in Bash. It provides security analysts with a modular, menu-driven toolkit to rapidly detect threats, investigate anomalies, and generate structured reports — all without installing heavyweight agents or external daemon dependencies.
+
+---
+
+## Homelab Ecosystem Integration (Project 3)
+
+Reaper serves as **Project 3: Linux Threat Hunting & Live DFIR** within the **[Unified Security Operations Center (SOC) & Cloud Defense Homelab](https://github.com/ComradeCosmos/security-operations-homelab)**:
+
+```
+[ Homelab Master Orchestrator (homelab_orchestrator.py) ]
+    ├── Project 1: Cloud IR Toolkit (stratus-ir) ──────► Cloud Containment & Forensics
+    ├── Project 2: Detection Pipeline ──────────────────► Sigma CI/CD to SIEM
+    ├── Project 3: Reaper (Linux Threat Hunter) ────────► Agentless Host Live Triage & Memory Audit
+    ├── Project 4: Cloud GRC Collector ─────────────────► CIS AWS & SOC 2 Compliance
+    └── Project 5: Malware Sandbox ─────────────────────► Static Windows PE & YARA Triage
+```
+
+### Role in the Defense Lifecycle:
+* **Host Live Response:** Provides rapid, agentless triage when an alert triggers on Linux servers, container hosts, or Active Directory Samba micro-VMs (`AD-DC01`).
+* **SIEM Forwarding:** Emits grepable, timestamped quick-triage logs directly consumable by SIEM ingest pipelines (Wazuh, Elasticsearch, or Splunk).
+* **Memory & Persistence Audit:** Inspects `/proc` for unlinked deleted binaries, audits crontabs and systemd unit files, flags shells spawned under web users (`www-data`, `nginx`), and validates package binaries against `dpkg -V` / `rpm -Va`.
+
+---
+
+## Operational Reality & Production Context
+
+* **For quick manual triage, homelabs, VPS maintenance, and CTFs:** Yes, it works. It saves you 20 minutes of typing manual grep, ps, and find commands.
+* **For production security or stopping skilled attackers:** No. You would pair or replace this with continuous kernel-level instrumentation such as osquery / FleetDM, Wazuh, Falco / Tetragon (eBPF), or a commercial EDR.
+
+---
 
 ## Key Design Principles
 
