@@ -46,7 +46,7 @@ else
 fi
 
 # Initialize JSON Report
-echo -e "{\n  \"timestamp\": \"$(date -u '+%Y-%m-%dT%H:%M:%SZ')\",\n  \"reaper_version\": \"${REAPER_VERSION}\",\n  \"hostname\": \"$(hostname 2>/dev/null || echo 'unknown')\",\n  \"os\": \"${OS_NAME} ${OS_VERSION}\",\n  \"findings\": []\n}" > "$JSON_REPORT_FILE"
+echo -e "{\n  \"timestamp\": \"$(date -u '+%Y-%m-%dT%H:%M:%SZ')\",\n  \"reaper_version\": \"${REAPER_VERSION}\",\n  \"hostname\": \"$(hostname 2>/dev/null || echo 'unknown')\",\n  \"os\": \"${OS_NAME} ${OS_VERSION}\",\n  \"findings\": [\n  ]\n}" > "$JSON_REPORT_FILE"
 
 # ─────────────────────────────────────────────────────────────────────────────
 # UTILITY & REPORTING FUNCTIONS
@@ -99,6 +99,37 @@ print_warning() {
     echo -e "[!] ${msg}" >> "$REPORT_FILE"
 }
 
+# Escape text for use inside a JSON string. Findings can contain filenames and
+# log lines chosen by an attacker, so they are never passed to an interpreter.
+json_escape() {
+    local text="$1"
+    if command -v iconv >/dev/null; then
+        # Drop invalid UTF-8, which would make the whole report unreadable
+        text="$(printf '%s' "$text" | iconv -f UTF-8 -t UTF-8 -c 2>/dev/null || true)"
+    fi
+    printf '%s' "$text" | tr '\n\r\t' '   ' | tr -d '\000-\037' | sed 's/\\/\\\\/g; s/"/\\"/g'
+}
+
+# The report always ends with the lines "  ]" and "}". Replace them with the new
+# finding followed by the same two lines.
+append_json_finding() {
+    local temp_json
+    temp_json="$(mktemp)"
+    head -n -2 "$JSON_REPORT_FILE" > "$temp_json"
+    if [ "$(tail -n 1 "$temp_json")" = "    }" ]; then
+        sed -i '$ s/$/,/' "$temp_json"
+    fi
+    {
+        printf '    {\n'
+        printf '      "severity": "%s",\n' "$(json_escape "$1")"
+        printf '      "description": "%s",\n' "$(json_escape "$2")"
+        printf '      "timestamp": "%s"\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
+        printf '    }\n  ]\n}\n'
+    } >> "$temp_json"
+    cat "$temp_json" > "$JSON_REPORT_FILE"
+    rm -f "$temp_json"
+}
+
 print_finding() {
     local severity="$1"
     local desc="$2"
@@ -114,39 +145,7 @@ print_finding() {
     tee_report "  ${color}[!] [${severity}] ${desc}${RESET}"
     log_message "FINDING" "[${severity}] ${desc}"
     
-    # Append to JSON report before the closing curly brace
-    local temp_json
-    temp_json="$(mktemp)"
-    # Read all lines except the last closing brace
-    grep -v '^[[:space:]]*}$' "$JSON_REPORT_FILE" > "$temp_json"
-    
-    # Check if there are already findings
-    if grep -q '"findings": \[' "$temp_json"; then
-        # Check if the array is empty or has items
-        if grep -q '"findings": \[\s*$' "$temp_json"; then
-            # Array is empty, add first item
-            sed -i 's/"findings": \[/"findings": [\n    {\n      "severity": "'"${severity}"'",\n      "description": "'"${desc//\"/\\\"}"'",\n      "timestamp": "'"$(date -u '+%Y-%m-%dT%H:%M:%SZ')"\u0022\n    }/' "$temp_json"
-        else
-            # Array is not empty, add comma and next item
-            # Find the line index of findings array and insert at the end of array
-            # Let's locate the array close ']' and insert before it
-            # For simplicity, replace the end of array marker
-            # We will use python or shell utility to safely add it
-            python3 -c "
-import json
-with open('$JSON_REPORT_FILE', 'r') as f:
-    d = json.load(f)
-d.setdefault('findings', []).append({
-    'severity': '${severity}',
-    'description': '${desc}',
-    'timestamp': '$(date -u '+%Y-%m-%dT%H:%M:%SZ')'
-})
-with open('$JSON_REPORT_FILE', 'w') as f:
-    json.dump(d, f, indent=2)
-" 2>/dev/null || echo "    , {\n      \"severity\": \"${severity}\",\n      \"description\": \"${desc//\"/\\\"}\",\n      \"timestamp\": \"$(date -u '+%Y-%m-%dT%H:%M:%SZ')\"\n    }" >> "$REPORT_FILE" # fallback
-        fi
-    fi
-    [ -f "$temp_json" ] && rm -f "$temp_json"
+    append_json_finding "$severity" "$desc"
 }
 
 # ─────────────────────────────────────────────────────────────────────────────

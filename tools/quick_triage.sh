@@ -50,9 +50,9 @@ run_triage() {
             connections="$(netstat -tan 2>/dev/null)"
         fi
         
-        local attacker_ports="4444\|1337\|9001\|9999\|9002\|5555\|7777"
+        local attacker_ports="4444|1337|9001|9999|9002|5555|7777"
         local hits
-        hits="$(echo "$connections" | grep -E "(${attacker_ports})" | awk '{print $5}' | tr '\n' ' ' || echo '')"
+        hits="$(echo "$connections" | grep -E ":(${attacker_ports})([[:space:]]|$)" | awk '{print $5}' | tr '\n' ' ' || echo '')"
         if [ -n "$hits" ]; then
             log_triage "HIGH" "NETWORK" "Connections observed on suspicious hacker ports: ${hits}"
         else

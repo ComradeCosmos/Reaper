@@ -52,9 +52,9 @@ run_network_forensics() {
         fi
         
         # Hunt for common reverse shell/attacker ports
-        local attacker_ports="4444\|1337\|9001\|9999\|8080\|9002\|9003\|5555\|7777"
+        local attacker_ports="4444|1337|9001|9999|8080|9002|9003|5555|7777"
         local suspected_ports
-        suspected_ports="$(echo "$conn_data" | grep -E "(${attacker_ports})" || echo '')"
+        suspected_ports="$(echo "$conn_data" | grep -E ":(${attacker_ports})([[:space:]]|$)" || echo '')"
         if [ -n "$suspected_ports" ]; then
             print_finding "HIGH" "Connections involving common offensive/attacker ports detected:"
             while IFS= read -r sp; do

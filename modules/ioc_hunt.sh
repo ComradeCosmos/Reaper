@@ -58,9 +58,9 @@ run_ioc_hunt() {
         if [ -n "$known_ips" ]; then
             local active_ips
             if command -v ss >/dev/null; then
-                active_ips="$(ss -tan 2>/dev/null | awk '{print $6}' | cut -d: -f1 | sort | uniq | grep -v '^[[:space:]]*$' || echo '')"
+                active_ips="$(ss -tan 2>/dev/null | awk '{print $5}' | sed -E 's/:[0-9*]+$//; s/[][]//g; s/%.*$//; s/^::ffff://' | sort | uniq | grep -v '^[[:space:]]*$' || echo '')"
             elif command -v netstat >/dev/null; then
-                active_ips="$(netstat -tan 2>/dev/null | awk '{print $5}' | cut -d: -f1 | sort | uniq | grep -v '^[[:space:]]*$' || echo '')"
+                active_ips="$(netstat -tan 2>/dev/null | awk '{print $5}' | sed -E 's/:[0-9*]+$//; s/[][]//g; s/%.*$//; s/^::ffff://' | sort | uniq | grep -v '^[[:space:]]*$' || echo '')"
             else
                 active_ips=""
             fi
@@ -72,7 +72,7 @@ run_ioc_hunt() {
                     # Skip local or loopback connections
                     [[ "$rip" =~ ^(127\.|169\.254\.|0\.) ]] && continue
                     
-                    if echo "$known_ips" | grep -q "$rip" 2>/dev/null; then
+                    if echo "$known_ips" | grep -qxF -- "$rip" 2>/dev/null; then
                         ip_matches=$((ip_matches + 1))
                         print_finding "CRITICAL" "Active network socket connected to blacklisted malicious C2 IP: ${rip}"
                     fi
@@ -86,4 +86,6 @@ run_ioc_hunt() {
     else
         print_warning "IOC IP database file (${ip_db}) not found."
     fi
+    
+    true
 }

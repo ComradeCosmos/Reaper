@@ -98,4 +98,6 @@ run_privesc_analysis() {
     done
     
     [ "$found_gtfo" -eq 0 ] && print_success "No critical GTFOBins SUID files found."
+    
+    true
 }

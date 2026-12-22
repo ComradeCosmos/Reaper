@@ -4,8 +4,6 @@ Run from the repo root: python3 -m unittest discover -s tests -v
 
 Each test works on a temporary copy. System paths point at fixture files and
 commands such as ss and ps are replaced, so the host is not scanned.
-Tests marked expectedFailure describe known bugs. Remove the marker when the
-bug is fixed.
 """
 
 import json
@@ -49,7 +47,7 @@ class ReaperTest(unittest.TestCase):
         prefix = 'source "$1/reaper.sh"\n' if source else ""
         return subprocess.run(
             ["bash", "-c", prefix + body, "test", str(self.app)],
-            capture_output=True, text=True, timeout=30,
+            capture_output=True, text=True, errors="replace", timeout=30,
         )
 
     def run_module(self, name, stubs=""):
@@ -82,7 +80,6 @@ class ReportTests(ReaperTest):
         self.bash("true")
         self.assertEqual(self.findings(), [])
 
-    @unittest.expectedFailure
     def test_finding_is_saved_to_json(self):
         self.bash('print_finding HIGH "example finding"')
         saved = self.findings()
@@ -94,19 +91,25 @@ class ReportTests(ReaperTest):
         self.assertIn("[HIGH] example finding", text)
         self.assertNotIn("\x1b", text)
 
-    @unittest.expectedFailure
     def test_every_finding_is_saved_to_json(self):
         self.bash('print_finding HIGH one\nprint_finding LOW two\nprint_finding LOW three')
         self.assertEqual([f["description"] for f in self.findings()], ["one", "two", "three"])
 
-    @unittest.expectedFailure
     def test_finding_with_a_quote_is_saved_to_json(self):
         self.bash('print_finding HIGH "file named it\'s.php"')
         self.assertEqual([f["description"] for f in self.findings()], ["file named it's.php"])
 
+    def test_special_characters_survive_in_json(self):
+        result = self.bash(r"""print_finding HIGH 'C:\dir "quoted" $HOME `id` & done'""")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.findings()[0]["description"], r'C:\dir "quoted" $HOME `id` & done')
+
+    def test_invalid_bytes_do_not_break_the_json_report(self):
+        self.bash(r"""print_finding HIGH $'bad\xff\x01\nname'
+print_finding LOW next""")
+        self.assertEqual([f["description"] for f in self.findings()], ["bad name", "next"])
+
     def test_finding_text_is_never_run_as_code(self):
-        # Passes only because the JSON writer never runs. Fixing the writer without
-        # changing how it passes text to Python will make this fail.
         marker = self.root / "executed"
         payload = f"x' + str(open('{marker}', 'w')) + '"
         self.bash(f'print_finding HIGH "{payload}"')
@@ -182,9 +185,20 @@ class MalwareTests(ReaperTest):
     def test_clean_page_is_not_reported(self):
         self.assertIn("No web shells", self.scan("index.php", "<?php echo 'hello'; ?>"))
 
-    @unittest.expectedFailure
     def test_exec_signature_is_reported(self):
         self.assertIn("signature matched", self.scan("index.php", "<?php exec($_GET['x']); ?>"))
+
+
+class PrivilegeTests(ReaperTest):
+    def test_suid_match_does_not_stop_the_scan(self):
+        binary = self.fixture("/fake/find", "", 0o4755)
+        stubs = (
+            "getcap() { :; }\ngetent() { :; }\n"
+            f'which() {{ if [ "$1" = find ]; then echo "{binary}"; else return 1; fi; }}'
+        )
+        output = self.run_module("privesc_analysis", stubs).stdout
+        self.assertIn("GTFOBins SUID binary detected", output)
+        self.assertIn("MODULE_FINISHED", output)
 
 
 SS_HEADER = "State Recv-Q Send-Q Local Address:Port Peer Address:Port Process"
@@ -202,11 +216,16 @@ class NetworkTests(ReaperTest):
     def test_unlisted_ip_is_not_reported(self):
         self.assertNotIn("[CRITICAL]", self.hunt("203.0.113.5", "198.51.100.7:443").stdout)
 
-    @unittest.expectedFailure
     def test_listed_ip_is_reported(self):
         self.assertIn("C2 IP: 203.0.113.5", self.hunt("203.0.113.5", "203.0.113.5:443").stdout)
 
-    @unittest.expectedFailure
+    def test_listed_ipv6_address_is_reported(self):
+        self.assertIn("C2 IP: 2001:db8::5", self.hunt("2001:db8::5", "[2001:db8::5]:443").stdout)
+
+    def test_longer_port_number_is_not_an_attacker_port(self):
+        stubs = ss_stub("203.0.113.5:44440") + "\nip() { :; }"
+        self.assertNotIn("offensive/attacker ports", self.run_module("network_forensics", stubs).stdout)
+
     def test_common_attacker_port_is_reported(self):
         stubs = ss_stub("203.0.113.5:4444") + "\nip() { :; }"
         self.assertIn("offensive/attacker ports", self.run_module("network_forensics", stubs).stdout)
@@ -223,11 +242,9 @@ class NetworkTests(ReaperTest):
     def test_listed_ip_is_reported_with_netstat(self):
         self.assertIn("C2 IP: 203.0.113.5", self.netstat_hunt("203.0.113.5", "203.0.113.5:443").stdout)
 
-    @unittest.expectedFailure
     def test_ip_that_is_part_of_a_listed_ip_is_not_reported(self):
         self.assertNotIn("[CRITICAL]", self.netstat_hunt("203.0.113.55", "203.0.113.5:443").stdout)
 
-    @unittest.expectedFailure
     def test_ip_match_does_not_stop_the_scan(self):
         result = self.netstat_hunt("203.0.113.5", "203.0.113.5:443")
         self.assertIn("MODULE_FINISHED", result.stdout)
@@ -253,7 +270,6 @@ class TriageTests(ReaperTest):
         self.fixture("/etc/ld.so.preload", "/usr/local/lib/hook.so\n")
         self.assertIn("preload hook is active", self.triage("root:x:0:0::/root:/bin/bash").stdout)
 
-    @unittest.expectedFailure
     def test_common_attacker_port_is_reported(self):
         output = self.triage("root:x:0:0::/root:/bin/bash", "203.0.113.5:4444").stdout
         self.assertIn("suspicious hacker ports", output)
