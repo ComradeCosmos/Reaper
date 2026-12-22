@@ -26,10 +26,9 @@ run_persistence_detection() {
     local suspicious_cron_patterns=(
         "/tmp/" "/dev/shm/" "/var/tmp/"  # Temporary folders
         "wget\|curl"                      # Download tools
-        "nc \|ncat \|netcat"             # Reverse shells
+        "\(^\|[^[:alnum:]_.-]\)\(nc\|ncat\|netcat\) "  # Reverse shells, but not "rsync "
         "base64\|xxd"                    # Obfuscators
-        "bash -i\|sh -i"                # Interactive sessions
-        "/dev/null.*>&\|>&.*/dev/null"   # Hiding log outputs
+        "\(^\|[^[:alnum:]_.-]\)\(ba\|da\|z\|k\)\?sh -i"  # Interactive shells, but not "ssh -i"
         "python.*-c\|perl.*-e\|ruby.*-e" # Python/Perl scripts
     )
     
@@ -93,9 +92,20 @@ run_persistence_detection() {
         "/root/.config/systemd/user"
     )
     
+    # Match whole command names and paths, so "sync" is not read as "nc"
+    local edge='(^|[^[:alnum:]_.-])'
+    local suspicious_commands="${edge}((nc|ncat|netcat|curl|wget|base64)([[:space:]]|\$)|(ba|da|z|k)?sh[[:space:]]+-[a-z]*i)|/dev/(tcp|udp)/"
+    local temp_paths="${edge}/(tmp|var/tmp|dev/shm)(/|[[:space:]]|\$)"
+    
     local systemd_alerts=0
+    local real_path checked_paths=" "
     for s_path in "${service_paths[@]}"; do
         [ ! -d "$s_path" ] && continue
+        
+        # /lib is often a link to /usr/lib, so skip folders already checked
+        real_path="$(readlink -f "$s_path")"
+        [[ "$checked_paths" == *" $real_path "* ]] && continue
+        checked_paths+="$real_path "
         
         # Look for unit files executing binaries out of /tmp, /dev/shm, /var/tmp or running reverse shells
         local suspicious_units
@@ -103,10 +113,10 @@ run_persistence_detection() {
         for unit in $suspicious_units; do
             [ ! -f "$unit" ] && continue
             local exec_start
-            exec_start="$(grep -i 'ExecStart' "$unit" 2>/dev/null || true)"
+            exec_start="$(grep -iE '^[[:space:]]*ExecStart' "$unit" 2>/dev/null || true)"
             [ -z "$exec_start" ] && continue
             
-            if [[ "$exec_start" =~ /tmp|/dev/shm|/var/tmp|curl|wget|nc|base64|bash\ -i|sh\ -i ]]; then
+            if grep -qE "${suspicious_commands}|${temp_paths}" <<< "$exec_start"; then
                 systemd_alerts=$((systemd_alerts + 1))
                 print_finding "CRITICAL" "Suspicious systemd service configuration in ${unit}:"
                 tee_report "    -> $exec_start"
@@ -140,7 +150,7 @@ run_persistence_detection() {
     for gp in "${global_profiles[@]}"; do
         [ ! -f "$gp" ] && continue
         local hit
-        hit="$(grep -v '^#\|^[[:space:]]*$' "$gp" 2>/dev/null | grep -E 'nc|curl|wget|base64|sh\ -i|bash\ -i' 2>/dev/null || true)"
+        hit="$(grep -v '^#\|^[[:space:]]*$' "$gp" 2>/dev/null | grep -E "$suspicious_commands" 2>/dev/null || true)"
         if [ -n "$hit" ]; then
             profile_hits=$((profile_hits + 1))
             print_finding "HIGH" "Potential persistence hook in global profile ${gp}:"

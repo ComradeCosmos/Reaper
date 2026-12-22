@@ -34,6 +34,16 @@ run_privesc_analysis() {
                 [ -z "$cap_line" ] && continue
                 tee_report "  - $cap_line"
             done <<< "$caps_found"
+            
+            # These capabilities can lead to root. newuidmap and newgidmap need them by design.
+            local risky_caps
+            risky_caps="$(echo "$caps_found" | grep -E 'cap_(setuid|setgid|setfcap|dac_override|dac_read_search|sys_admin|sys_ptrace|sys_module|chown|fowner)' | grep -vE '^[^ ]*/new[ug]idmap ' || echo '')"
+            if [ -n "$risky_caps" ]; then
+                print_finding "HIGH" "Files with capabilities that can lead to root:"
+                while IFS= read -r cap_line; do
+                    tee_report "    -> $cap_line"
+                done <<< "$risky_caps"
+            fi
         else
             print_info "No file capabilities detected in standard binary directories."
         fi

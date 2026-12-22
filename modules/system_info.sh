@@ -72,13 +72,13 @@ run_system_info() {
         print_info "No active remote login sessions detected via who/w."
     fi
     
-    # Audit passwordless accounts
+    # Audit passwordless accounts. "*" and "!" mean password login is locked, not blank.
     print_info "Auditing shadow file for accounts with blank passwords..."
     if [ -r /etc/shadow ]; then
         local blank_pwd_accounts
-        blank_pwd_accounts="$(awk -F: '($2 == "" || $2 == "*") {print $1}' /etc/shadow 2>/dev/null)"
+        blank_pwd_accounts="$(awk -F: '$2 == "" {print $1}' /etc/shadow 2>/dev/null)"
         if [ -n "$blank_pwd_accounts" ]; then
-            print_finding "HIGH" "Accounts with blank or inactive password hashes in shadow: $(echo "$blank_pwd_accounts" | tr '\n' ' ')"
+            print_finding "HIGH" "Accounts with blank passwords in shadow: $(echo "$blank_pwd_accounts" | tr '\n' ' ')"
         else
             print_success "No accounts with blank password fields detected."
         fi

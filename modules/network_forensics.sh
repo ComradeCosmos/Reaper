@@ -42,8 +42,10 @@ run_network_forensics() {
     fi
     
     if [ -n "$conn_data" ]; then
+        # Match the exact process name, shown as ("bash",pid=1 by ss and 1/bash by netstat
+        local shell_names='(ba|da|z|k|a)?sh|nc(\.[a-z]+)?|netcat|ncat|socat|(python|perl|ruby)[0-9.]*'
         local shell_conns
-        shell_conns="$(echo "$conn_data" | grep -E 'bash|sh|nc|netcat|ncat|python|perl|ruby' || echo '')"
+        shell_conns="$(echo "$conn_data" | grep -E "(\(\"|[[:space:]][0-9]+/)(${shell_names})(\"|[[:space:]]|\$)" || echo '')"
         if [ -n "$shell_conns" ]; then
             print_finding "CRITICAL" "Active network connections associated with shell or interpreter binaries:"
             while IFS= read -r sc; do

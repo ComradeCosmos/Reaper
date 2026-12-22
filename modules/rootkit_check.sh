@@ -52,11 +52,15 @@ run_rootkit_check() {
     # ── 3. System Binary Package Integrity ────────────────────────────────────
     print_info "Verifying system command binary integrity (dpkg/rpm)..."
     
+    # Both tools print "5" in the third column when a file's checksum has changed,
+    # for example "??5??????" from dpkg and "S.5....T." from rpm
+    local changed_binary='^(..5[^[:space:]]*|missing)[[:space:]]+/(bin|sbin|usr/bin|usr/sbin)/'
+    
     # Check if package managers are available to verify binaries
     if command -v dpkg >/dev/null; then
         print_info "dpkg package manager found. Auditing core utilities integrity..."
         local dpkg_changes
-        dpkg_changes="$(dpkg -V coreutils procps iproute2 systemd login 2>/dev/null | grep -E '^[5S\.]{8}[[:space:]]+/(bin|sbin|usr/bin|usr/sbin)' || echo '')"
+        dpkg_changes="$(dpkg -V coreutils procps iproute2 systemd login 2>/dev/null | grep -E "$changed_binary" || echo '')"
         if [ -n "$dpkg_changes" ]; then
             print_finding "HIGH" "Modified system utility files detected via dpkg verification:"
             while IFS= read -r change; do
@@ -69,7 +73,7 @@ run_rootkit_check() {
     elif command -v rpm >/dev/null; then
         print_info "rpm package manager found. Auditing core utilities integrity..."
         local rpm_changes
-        rpm_changes="$(rpm -Va 2>/dev/null | grep -E '^[\.5S]{8}.*/(bin|sbin|usr/bin|usr/sbin)' || echo '')"
+        rpm_changes="$(rpm -Va 2>/dev/null | grep -E "$changed_binary" || echo '')"
         if [ -n "$rpm_changes" ]; then
             print_finding "HIGH" "Modified system utility files detected via rpm verification:"
             while IFS= read -r change; do

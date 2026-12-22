@@ -36,7 +36,7 @@ In production security operations, no single tool fits all scenarios. Reaper is 
 | **Web Shells & RCE Spawns** | Scans `ps -ef` for shell/interpreter binaries (`bash`, `nc`, `python`) spawned under web-server UIDs (`www-data`, `nginx`, `apache`). | Rapidly flags unauthorized web compromise; does not detect in-process module-based execution that avoids spawning subshells. |
 | **Persistence Mechanisms** | Recursively audits `/etc/cron*`, `/var/spool/cron`, systemd service unit `ExecStart` directives, and system-wide shell profiles (`/etc/profile`, `/etc/bash.bashrc`, `/etc/profile.d/`). | Detects standard cron/service hooks; each user's own `.bashrc` and `.profile`, custom timer units or unconventional file triggers require manual analyst inspection. |
 | **Userland Rootkits & Tampering** | Audits `/etc/ld.so.preload` and verifies core system package checksums via `dpkg -V` or `rpm -Va`. | Detects shared-library injection and modified system binaries (`ps`, `ls`, `login`); cannot detect kernel-space (Ring 0) rootkits hiding from userspace. |
-| **Network Sockets & Reverse Shells** | Queries `ss` / `netstat` for sockets bound to common offensive ports and flags active connections tied to shell processes. | Catches common reverse shells, but matches are broad: SSH sessions and ordinary services on ports such as 8080 can also be flagged; adversaries tunneling C2 over port 443 (HTTPS) or DNS require deep packet inspection / proxy telemetry. |
+| **Network Sockets & Reverse Shells** | Queries `ss` / `netstat` for sockets bound to common offensive ports and flags active connections tied to shell processes. | Catches common reverse shells, but ordinary services on ports such as 8080 and legitimate Python or Perl services can also be flagged; adversaries tunneling C2 over port 443 (HTTPS) or DNS require deep packet inspection / proxy telemetry. |
 
 ---
 
@@ -46,7 +46,7 @@ Reaper executes a modular telemetry collection pipeline:
 
 | Module | Script File | Target Artifacts & Detection Logic |
 | :--- | :--- | :--- |
-| **System Info Baseline** | `modules/system_info.sh` | Host identity, kernel version, uptime, user accounts, extra UID 0 accounts, and blank or inactive password hashes. |
+| **System Info Baseline** | `modules/system_info.sh` | Host identity, kernel version, uptime, user accounts, extra UID 0 accounts, and blank passwords. |
 | **Process & Memory Analysis** | `modules/process_analysis.sh` | In-memory deleted executables (`/proc/*/exe`), web-user shell parentage, CPU miner anomalies (`>50%`), and masqueraded process names (`.` or space prefixes). |
 | **Network Forensics** | `modules/network_forensics.sh` | Active/listening TCP/UDP sockets, shell-bound network connections, promiscuous interfaces (sniffers), and static `/etc/hosts` redirects. |
 | **Authentication Audit** | `modules/auth_analysis.sh` | SSH authentication logs, sudoers passwordless rules (`NOPASSWD`), and `.ssh/authorized_keys` permission integrity across all users. |
@@ -164,7 +164,7 @@ Lines from a full scan with the simulator running:
     ->      18 root     bash -c trap "kill \$!; exit" TERM; sleep 3600 & wait echo c2hlbGw= | base64 -d
 ```
 
-Expect false alarms. On a clean Ubuntu system, a full scan also flags some standard systemd units and shell profile scripts, so review each finding before acting on it.
+Expect false alarms. Some findings are settings that may be intended, such as passwordless sudo rules, members of the `docker` group or recently updated system binaries, so review each one before acting on it.
 
 ---
 
