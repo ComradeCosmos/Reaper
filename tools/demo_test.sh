@@ -50,8 +50,8 @@ start_simulation() {
     
     # 3. Simulate process with base64 arguments
     print_info "Simulating process running with base64 decoder arguments..."
-    # Spin up sleep process with base64 in the command line
-    /bin/sleep 3600 --demo-arg="echo c2hlbGw= | base64 -d" &
+    # The base64 text is an unused argument; the trap stops sleep during cleanup
+    bash -c 'trap "kill \$!; exit" TERM; sleep 3600 & wait' "echo c2hlbGw= | base64 -d" &
     print_success "Launched background process with base64 command line arguments (PID: $!)"
     
     echo "============================================================================="
